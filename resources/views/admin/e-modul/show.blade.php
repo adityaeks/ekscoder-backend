@@ -1177,22 +1177,6 @@
             </div>
         </div>
 
-        <!-- Suggestion Chips -->
-        <div class="ai-chips-container">
-            <button type="button" class="ai-chip" onclick="askQuickPrompt('Jelaskan garis besar dan rangkuman pokok materi dari seluruh modul ini')">
-                🌐 Rangkuman Seluruh Modul
-            </button>
-            <button type="button" class="ai-chip" onclick="askQuickPrompt('Buatkan 3 pertanyaan kuis pilihan ganda beserta pembahasannya dari materi modul ini')">
-                ❓ Buat 3 Soal Kuis
-            </button>
-            <button type="button" class="ai-chip" onclick="askQuickPrompt('Jelaskan konsep dan istilah penting yang terdapat di dalam modul ini')">
-                📝 Konsep Penting
-            </button>
-            <button type="button" class="ai-chip" onclick="askQuickPrompt('Bimbing saya mempelajari konsep utama modul ini langkah demi langkah')">
-                🔬 Panduan Belajar
-            </button>
-        </div>
-
         <!-- Input Area -->
         <div class="ai-input-area">
             <form id="aiChatForm" onsubmit="handleSendAiMessage(event)">
