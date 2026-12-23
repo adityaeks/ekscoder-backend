@@ -1011,10 +1011,7 @@
         <div class="embed-fullscreen-card">
             <div class="embed-fullscreen-header">
                 <span id="embedFullscreenTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Konten Interaktif</span>
-                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                    <a id="embedFullscreenExternalLink" href="#" target="_blank" rel="noopener noreferrer" style="background:rgba(37,99,235,0.2); border:1px solid rgba(96,165,250,0.35); color:#93c5fd; border-radius:6px; padding:4px 10px; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">Buka Tab Baru ↗</a>
-                    <button type="button" onclick="closeEmbedFullscreen()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); color:#f8fafc; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;">✕ Tutup</button>
-                </div>
+                <button type="button" onclick="closeEmbedFullscreen()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); color:#f8fafc; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; flex-shrink:0;">✕ Tutup</button>
             </div>
             <div class="embed-fullscreen-body">
                 <iframe id="embedFullscreenIframe" src="" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
@@ -1166,7 +1163,6 @@
                     <span>Siswa: <strong id="aiDrawerStudentName" style="color:#f8fafc;">-</strong></span>
                 </div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <button type="button" onclick="clearLocalChatHistory()" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:11px; text-decoration:underline; padding:0;" title="Mulai obrolan baru di perangkat ini">Reset Chat</button>
                     <button type="button" onclick="openStudentModal()" style="background:none; border:none; color:#60a5fa; cursor:pointer; font-size:11px; text-decoration:underline; padding:0;">Ubah Nama</button>
                 </div>
             </div>
@@ -1314,10 +1310,8 @@
             const modal = document.getElementById('embedFullscreenModal');
             const iframe = document.getElementById('embedFullscreenIframe');
             const titleEl = document.getElementById('embedFullscreenTitle');
-            const extLink = document.getElementById('embedFullscreenExternalLink');
             if (!modal || !iframe) return;
             if (titleEl) titleEl.textContent = title || 'Konten Interaktif';
-            if (extLink) extLink.href = src;
             iframe.src = src;
             modal.style.display = 'flex';
         }
@@ -1353,15 +1347,6 @@
                 const actionsWrap = document.createElement('div');
                 actionsWrap.className = 'embed-overlay-actions';
 
-                const openTabLink = document.createElement('a');
-                openTabLink.href = src;
-                openTabLink.target = '_blank';
-                openTabLink.rel = 'noopener noreferrer';
-                openTabLink.className = 'embed-expand-btn';
-                openTabLink.title = 'Buka di Tab Baru';
-                openTabLink.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
-                openTabLink.addEventListener('click', (ev) => ev.stopPropagation());
-
                 const expandBtn = document.createElement('button');
                 expandBtn.type = 'button';
                 expandBtn.className = 'embed-expand-btn';
@@ -1372,7 +1357,6 @@
                     openEmbedFullscreen(src, item.title);
                 });
 
-                actionsWrap.appendChild(openTabLink);
                 actionsWrap.appendChild(expandBtn);
 
                 const iframe = document.createElement('iframe');
