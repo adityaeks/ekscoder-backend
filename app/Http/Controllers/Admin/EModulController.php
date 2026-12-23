@@ -11,6 +11,7 @@ use App\Models\UserLog;
 use App\Services\NineRouterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -128,20 +129,24 @@ class EModulController extends Controller
 
         $search = trim((string) $request->query('search', ''));
 
-        $studentGroupsQuery = EModulChatLog::where('e_modul_id', $e_modul->id)
-            ->selectRaw("COALESCE(NULLIF(session_token, ''), student_name) as group_key, MAX(student_name) as student_name, MAX(NULLIF(session_token, '')) as session_token, COUNT(*) as total_chats, MAX(created_at) as last_chat_at, MAX(id) as last_log_id")
-            ->groupByRaw("COALESCE(NULLIF(session_token, ''), student_name)")
-            ->orderByDesc('last_chat_at');
+        $baseSub = EModulChatLog::where('e_modul_id', $e_modul->id)
+            ->selectRaw("*, COALESCE(NULLIF(session_token, ''), student_name) as group_key");
 
         if ($search !== '') {
-            $studentGroupsQuery->where(function ($q) use ($search) {
+            $baseSub->where(function ($q) use ($search) {
                 $q->where('student_name', 'like', "%{$search}%")
                     ->orWhere('question', 'like', "%{$search}%")
                     ->orWhere('answer', 'like', "%{$search}%");
             });
         }
 
-        $studentCards = $studentGroupsQuery->paginate(24)->withQueryString();
+        $studentCards = DB::query()
+            ->fromSub($baseSub, 'chat_groups')
+            ->selectRaw("group_key, MAX(student_name) as student_name, MAX(NULLIF(session_token, '')) as session_token, COUNT(*) as total_chats, MAX(created_at) as last_chat_at, MAX(id) as last_log_id")
+            ->groupBy('group_key')
+            ->orderByDesc('last_chat_at')
+            ->paginate(24)
+            ->withQueryString();
 
         $lastLogIds = $studentCards->pluck('last_log_id')->filter()->all();
         $lastLogs = EModulChatLog::whereIn('id', $lastLogIds)->get()->keyBy('id');
