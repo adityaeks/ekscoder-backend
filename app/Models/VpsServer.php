@@ -2,12 +2,20 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class VpsServer extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    public static array $logIgnoredAttributes = [
+        'status',
+        'last_ping_at',
+        'os_info',
+        'cpu_cores',
+    ];
 
     protected $fillable = [
         'name',

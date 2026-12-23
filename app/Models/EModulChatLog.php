@@ -12,6 +12,7 @@ class EModulChatLog extends Model
 
     protected $fillable = [
         'e_modul_id',
+        'session_token',
         'student_name',
         'page_number',
         'question',

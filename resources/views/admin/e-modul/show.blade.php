@@ -999,9 +999,10 @@
             <form id="studentNameForm" onsubmit="handleSaveStudentName(event)">
                 <div class="student-input-group">
                     <label for="studentNameInput" class="student-input-label">Nama Lengkap Siswa</label>
-                    <input type="text" id="studentNameInput" class="student-input-field" placeholder="Masukan nama disini" required autocomplete="name" maxlength="100">
+                    <input type="text" id="studentNameInput" class="student-input-field" placeholder="Masukan nama disini" required autocomplete="name" maxlength="100" oninput="clearStudentNameError()">
+                    <div id="studentNameError" style="display:none; margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(244,63,94,0.12); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:12px; text-align:left; line-height:1.4;"></div>
                 </div>
-                <button type="submit" class="student-btn-primary">Mulai Belajar</button>
+                <button type="submit" id="studentSubmitBtn" class="student-btn-primary">Mulai Belajar</button>
             </form>
         </div>
     </div>
@@ -1218,6 +1219,9 @@
         const ASK_AI_URL = IS_PUBLIC 
             ? "{{ route('public.e-modul.ask-ai', $e_modul->slug) }}" 
             : "{{ route('admin.e-modul.ask-ai', $e_modul->id) }}";
+        const SAVE_STUDENT_URL = IS_PUBLIC
+            ? "{{ route('public.e-modul.student-name', $e_modul->slug, false) }}"
+            : "{{ route('admin.e-modul.student-name', $e_modul->id, false) }}";
         const SHARE_URL = @json($e_modul->public_share_url);
         const CACHE_STATUS_URL = IS_PUBLIC 
             ? "{{ route('public.e-modul.cache-status', $e_modul->slug) }}" 
@@ -2004,10 +2008,25 @@
 
         // Student Name Storage & Modal Handling
         const STUDENT_STORAGE_KEY = 'emodul_student_name';
+        const STUDENT_SESSION_KEY = 'emodul_student_session';
 
-        function getChatStorageKey(name) {
-            const normalized = (name || getStudentName() || 'siswa').trim().toLowerCase();
-            return `emodul_chat_history_${MODUL_ID}_${normalized}`;
+        function getStudentSessionToken() {
+            try {
+                let token = (localStorage.getItem(STUDENT_SESSION_KEY) || '').trim();
+                if (!token) {
+                    token = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                        ? crypto.randomUUID()
+                        : ('sess_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10));
+                    localStorage.setItem(STUDENT_SESSION_KEY, token);
+                }
+                return token;
+            } catch (e) {
+                return 'sess_fallback';
+            }
+        }
+
+        function getChatStorageKey() {
+            return `emodul_chat_history_${MODUL_ID}_${getStudentSessionToken()}`;
         }
 
         function resetChatContainerToWelcome() {
@@ -2021,10 +2040,8 @@
         }
 
         function saveChatHistoryToStorage() {
-            const currentName = getStudentName();
-            if (!currentName) return;
             try {
-                localStorage.setItem(getChatStorageKey(currentName), JSON.stringify(chatHistory.slice(-50)));
+                localStorage.setItem(getChatStorageKey(), JSON.stringify(chatHistory.slice(-50)));
             } catch (e) {}
         }
 
@@ -2032,10 +2049,21 @@
             const currentName = getStudentName();
             resetChatContainerToWelcome();
             chatHistory = [];
-            if (!currentName) return;
 
             try {
-                const raw = localStorage.getItem(getChatStorageKey(currentName));
+                const sessionKey = getChatStorageKey();
+                let raw = localStorage.getItem(sessionKey);
+
+                // Migrate legacy name-based chat history if session history is empty
+                if (!raw && currentName) {
+                    const legacyKey = `emodul_chat_history_${MODUL_ID}_${currentName.toLowerCase()}`;
+                    const legacyRaw = localStorage.getItem(legacyKey);
+                    if (legacyRaw) {
+                        raw = legacyRaw;
+                        localStorage.setItem(sessionKey, legacyRaw);
+                    }
+                }
+
                 if (!raw) return;
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed)) {
@@ -2048,12 +2076,9 @@
         }
 
         function clearLocalChatHistory() {
-            const currentName = getStudentName();
             if (!confirm('Mulai obrolan baru dan bersihkan tampilan chat di perangkat ini?')) return;
             try {
-                if (currentName) {
-                    localStorage.removeItem(getChatStorageKey(currentName));
-                }
+                localStorage.removeItem(getChatStorageKey());
             } catch (e) {}
             chatHistory = [];
             resetChatContainerToWelcome();
@@ -2079,6 +2104,7 @@
             const modal = document.getElementById('studentNameModal');
             const input = document.getElementById('studentNameInput');
             const cancelBtn = document.getElementById('btnCancelStudentModal');
+            clearStudentNameError();
             if (modal) {
                 modal.style.display = 'flex';
                 const current = getStudentName();
@@ -2089,6 +2115,22 @@
                     input.value = current;
                     setTimeout(() => input.focus(), 100);
                 }
+            }
+        }
+
+        function clearStudentNameError() {
+            const errEl = document.getElementById('studentNameError');
+            if (errEl) {
+                errEl.style.display = 'none';
+                errEl.textContent = '';
+            }
+        }
+
+        function showStudentNameError(msg) {
+            const errEl = document.getElementById('studentNameError');
+            if (errEl) {
+                errEl.textContent = msg;
+                errEl.style.display = 'block';
             }
         }
 
@@ -2103,19 +2145,59 @@
             }
         }
 
-        function handleSaveStudentName(e) {
+        async function handleSaveStudentName(e) {
             e.preventDefault();
             const input = document.getElementById('studentNameInput');
-            const name = (input ? input.value : '').trim();
-            if (!name) return;
+            const btn = document.getElementById('studentSubmitBtn');
+            const name = (input ? input.value : '').replace(/\s+/g, ' ').trim();
+            clearStudentNameError();
+
+            if (!name) {
+                showStudentNameError('Nama lengkap siswa wajib diisi.');
+                return;
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Memeriksa nama...';
+            }
 
             try {
-                localStorage.setItem(STUDENT_STORAGE_KEY, name);
-            } catch (err) {}
+                const res = await fetch(SAVE_STUDENT_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        student_name: name,
+                        session_token: getStudentSessionToken(),
+                    })
+                });
 
-            updateStudentUi(name);
-            loadChatHistoryFromStorage();
-            closeStudentModal();
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showStudentNameError(data.message || 'Nama sudah digunakan oleh siswa lain.');
+                    if (input) input.focus();
+                    return;
+                }
+
+                const finalName = data.student_name || name;
+                try {
+                    localStorage.setItem(STUDENT_STORAGE_KEY, finalName);
+                } catch (err) {}
+
+                updateStudentUi(finalName);
+                closeStudentModal();
+            } catch (err) {
+                showStudentNameError('Gagal memeriksa nama: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Mulai Belajar';
+                }
+            }
         }
 
         function initStudentName() {
@@ -2167,6 +2249,7 @@
                     body: JSON.stringify({
                         question: question,
                         student_name: currentStudentName,
+                        session_token: getStudentSessionToken(),
                         modul_title: MODUL_TITLE,
                         page_number: contextData.label,
                         page_text: contextData.text,

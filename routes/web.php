@@ -377,6 +377,7 @@ Route::middleware('auth')->group(function () {
 
         Route::post('e-modul/ask-ai', [EModulController::class, 'askAi'])->name('e-modul.ask-ai-general');
         Route::post('e-modul/{e_modul}/ask-ai', [EModulController::class, 'askAi'])->name('e-modul.ask-ai');
+        Route::post('e-modul/{e_modul}/student-name', [EModulController::class, 'saveStudentName'])->name('e-modul.student-name');
         Route::patch('e-modul/{e_modul}/toggle-active', [EModulController::class, 'toggleActive'])
             ->middleware('can:emodul.toggle-active')
             ->name('e-modul.toggle-active');
@@ -425,6 +426,9 @@ Route::prefix('modul')->name('public.e-modul.')->group(function () {
     Route::post('{slug}/ask-ai', [EModulController::class, 'publicAskAi'])
         ->middleware('throttle:30,1')
         ->name('ask-ai');
+    Route::post('{slug}/student-name', [EModulController::class, 'publicSaveStudentName'])
+        ->middleware('throttle:30,1')
+        ->name('student-name');
 });
 
 // Dynamic VPS Agent Installation Script Route

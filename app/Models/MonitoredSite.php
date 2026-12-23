@@ -2,12 +2,22 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MonitoredSite extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    public static array $logIgnoredAttributes = [
+        'status',
+        'last_status_code',
+        'last_response_time',
+        'last_checked_at',
+        'ssl_status',
+        'ssl_expires_at',
+    ];
 
     protected $fillable = [
         'name',

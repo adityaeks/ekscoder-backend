@@ -23,7 +23,7 @@ trait LogsActivity
 
         static::updated(function ($model) {
             $moduleName = class_basename($model);
-            $displayName = $model->title ?? $model->client_name ?? $model->name ?? "ID #{$model->getKey()}";
+            $displayName = $model->title ?? $model->client_name ?? $model->name ?? $model->key ?? "ID #{$model->getKey()}";
 
             // Only log if attributes actually changed
             $changes = $model->getChanges();
@@ -31,8 +31,15 @@ trait LogsActivity
                 return;
             }
 
-            // Remove updated_at from noisy changes if present
-            unset($changes['updated_at']);
+            // Remove updated_at and model-specific noisy/telemetry attributes
+            $ignored = array_merge(['updated_at'], property_exists($model, 'logIgnoredAttributes') ? $model::$logIgnoredAttributes : []);
+            foreach ($ignored as $ignoredAttr) {
+                unset($changes[$ignoredAttr]);
+            }
+
+            if (empty($changes)) {
+                return;
+            }
 
             $original = [];
             foreach (array_keys($changes) as $key) {

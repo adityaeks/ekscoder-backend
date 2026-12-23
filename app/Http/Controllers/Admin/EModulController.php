@@ -120,7 +120,7 @@ class EModulController extends Controller
     }
 
     /**
-     * Display student-AI chat history grouped per student for the specified e-modul.
+     * Display student-AI chat history grouped per student session for the specified e-modul.
      */
     public function chatHistory(Request $request, EModul $e_modul)
     {
@@ -129,8 +129,8 @@ class EModulController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $studentGroupsQuery = EModulChatLog::where('e_modul_id', $e_modul->id)
-            ->selectRaw('student_name, COUNT(*) as total_chats, MAX(created_at) as last_chat_at, MAX(id) as last_log_id')
-            ->groupBy('student_name')
+            ->selectRaw("COALESCE(NULLIF(session_token, ''), student_name) as group_key, MAX(student_name) as student_name, MAX(NULLIF(session_token, '')) as session_token, COUNT(*) as total_chats, MAX(created_at) as last_chat_at, MAX(id) as last_log_id")
+            ->groupByRaw("COALESCE(NULLIF(session_token, ''), student_name)")
             ->orderByDesc('last_chat_at');
 
         if ($search !== '') {
@@ -148,12 +148,19 @@ class EModulController extends Controller
 
         $studentCards->getCollection()->transform(function ($group) use ($lastLogs) {
             $group->last_log = $lastLogs->get($group->last_log_id);
+            if ($group->last_log) {
+                $group->student_name = $group->last_log->student_name;
+            }
             return $group;
         });
 
+        $uniqueCount = (int) (EModulChatLog::where('e_modul_id', $e_modul->id)
+            ->selectRaw("COUNT(DISTINCT COALESCE(NULLIF(session_token, ''), student_name)) as total")
+            ->value('total') ?? 0);
+
         $stats = [
             'total_chats' => EModulChatLog::where('e_modul_id', $e_modul->id)->count(),
-            'unique_students' => EModulChatLog::where('e_modul_id', $e_modul->id)->distinct('student_name')->count('student_name'),
+            'unique_students' => $uniqueCount,
             'last_chat_at' => EModulChatLog::where('e_modul_id', $e_modul->id)->latest()->value('created_at'),
         ];
 
@@ -167,15 +174,26 @@ class EModulController extends Controller
     {
         Gate::authorize('emodul.view');
 
+        $sessionToken = trim((string) $request->query('session', ''));
         $studentName = trim((string) $request->query('student', ''));
-        if ($studentName === '') {
+        if ($sessionToken === '' && $studentName === '') {
             return redirect()->route('admin.e-modul.chat-history', $e_modul->id);
         }
 
         $search = trim((string) $request->query('search', ''));
 
-        $query = EModulChatLog::where('e_modul_id', $e_modul->id)
-            ->where('student_name', $studentName)
+        $baseQuery = EModulChatLog::where('e_modul_id', $e_modul->id);
+        if ($sessionToken !== '') {
+            $baseQuery->where('session_token', $sessionToken);
+            $latestName = (clone $baseQuery)->latest('id')->value('student_name');
+            if ($latestName) {
+                $studentName = $latestName;
+            }
+        } else {
+            $baseQuery->where('student_name', $studentName);
+        }
+
+        $query = (clone $baseQuery)
             ->orderBy('created_at', 'asc')
             ->orderBy('id', 'asc');
 
@@ -190,12 +208,12 @@ class EModulController extends Controller
         $chatLogs = $query->paginate(30)->withQueryString();
 
         $studentStats = [
-            'total_chats' => EModulChatLog::where('e_modul_id', $e_modul->id)->where('student_name', $studentName)->count(),
-            'first_chat_at' => EModulChatLog::where('e_modul_id', $e_modul->id)->where('student_name', $studentName)->oldest()->value('created_at'),
-            'last_chat_at' => EModulChatLog::where('e_modul_id', $e_modul->id)->where('student_name', $studentName)->latest()->value('created_at'),
+            'total_chats' => (clone $baseQuery)->count(),
+            'first_chat_at' => (clone $baseQuery)->oldest()->value('created_at'),
+            'last_chat_at' => (clone $baseQuery)->latest()->value('created_at'),
         ];
 
-        return view('admin.e-modul.chat-history-detail', compact('e_modul', 'studentName', 'chatLogs', 'studentStats', 'search'));
+        return view('admin.e-modul.chat-history-detail', compact('e_modul', 'studentName', 'sessionToken', 'chatLogs', 'studentStats', 'search'));
     }
 
     /**
@@ -205,11 +223,24 @@ class EModulController extends Controller
     {
         Gate::authorize('emodul.delete');
 
+        $sessionToken = trim((string) $request->input('session', ''));
         $studentName = trim((string) $request->input('student', ''));
-        if ($studentName !== '') {
-            EModulChatLog::where('e_modul_id', $e_modul->id)
-                ->where('student_name', $studentName)
-                ->delete();
+
+        if ($sessionToken !== '' || $studentName !== '') {
+            $query = EModulChatLog::where('e_modul_id', $e_modul->id);
+            if ($sessionToken !== '') {
+                $query->where('session_token', $sessionToken);
+            } else {
+                $query->where('student_name', $studentName);
+            }
+            $query->delete();
+
+            UserLog::log(
+                action: 'delete',
+                module: 'EModulChatLog',
+                description: "Menghapus riwayat percakapan siswa '{$studentName}' pada E-Modul \"{$e_modul->title}\"",
+                model: $e_modul
+            );
         }
 
         return redirect()
@@ -225,6 +256,13 @@ class EModulController extends Controller
         Gate::authorize('emodul.delete');
 
         $e_modul->chatLogs()->delete();
+
+        UserLog::log(
+            action: 'delete',
+            module: 'EModulChatLog',
+            description: "Menghapus seluruh riwayat percakapan AI pada E-Modul \"{$e_modul->title}\"",
+            model: $e_modul
+        );
 
         return redirect()
             ->route('admin.e-modul.chat-history', $e_modul->id)
@@ -270,6 +308,60 @@ class EModulController extends Controller
     {
         $e_modul = EModul::where('slug', $slug)->where('is_active', true)->firstOrFail();
         return $this->askAi($request, $e_modul);
+    }
+
+    /**
+     * Validate uniqueness & save/rename student name for a public reader session.
+     */
+    public function publicSaveStudentName(Request $request, string $slug): JsonResponse
+    {
+        $e_modul = EModul::where('slug', $slug)->where('is_active', true)->firstOrFail();
+        return $this->saveStudentName($request, $e_modul);
+    }
+
+    /**
+     * Validate uniqueness & save/rename student name for the e-modul reader session.
+     */
+    public function saveStudentName(Request $request, EModul $e_modul): JsonResponse
+    {
+        $validated = $request->validate([
+            'student_name'  => 'required|string|max:150',
+            'session_token' => 'required|string|max:100',
+        ]);
+
+        $studentName = preg_replace('/\s+/', ' ', trim($validated['student_name']));
+        $sessionToken = trim($validated['session_token']);
+
+        if ($studentName === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nama lengkap siswa wajib diisi.',
+            ], 422);
+        }
+
+        $duplicateExists = EModulChatLog::where('e_modul_id', $e_modul->id)
+            ->whereRaw('LOWER(student_name) = ?', [mb_strtolower($studentName)])
+            ->where(function ($q) use ($sessionToken) {
+                $q->whereNull('session_token')
+                    ->orWhere('session_token', '!=', $sessionToken);
+            })
+            ->exists();
+
+        if ($duplicateExists) {
+            return response()->json([
+                'success' => false,
+                'message' => "Nama \"{$studentName}\" sudah digunakan oleh siswa lain. Silakan tambahkan nama belakang atau inisial Anda.",
+            ], 422);
+        }
+
+        EModulChatLog::where('e_modul_id', $e_modul->id)
+            ->where('session_token', $sessionToken)
+            ->update(['student_name' => $studentName]);
+
+        return response()->json([
+            'success'      => true,
+            'student_name' => $studentName,
+        ]);
     }
 
     /**
@@ -511,13 +603,15 @@ PROMPT;
         $validated = $request->validate([
             'question' => 'required|string|max:2000',
             'student_name' => 'nullable|string|max:150',
+            'session_token' => 'nullable|string|max:100',
             'modul_title' => 'nullable|string|max:255',
             'page_number' => 'nullable|string|max:50',
             'page_text' => 'nullable|string|max:20000',
             'history' => 'nullable|array',
         ]);
 
-        $studentName = trim($validated['student_name'] ?? '') ?: 'Siswa';
+        $studentName = preg_replace('/\s+/', ' ', trim($validated['student_name'] ?? '')) ?: 'Siswa';
+        $sessionToken = trim($validated['session_token'] ?? '') ?: null;
         $modulTitle = $e_modul ? $e_modul->title : ($validated['modul_title'] ?? 'E-Modul Pembelajaran');
         $pageNumber = $validated['page_number'] ?? 'Semua Halaman';
         $pageText = $validated['page_text'] ?? '';
@@ -587,13 +681,14 @@ PROMPT;
             if ($e_modul) {
                 try {
                     EModulChatLog::create([
-                        'e_modul_id'   => $e_modul->id,
-                        'student_name' => $studentName,
-                        'page_number'  => $pageNumber,
-                        'question'     => $question,
-                        'answer'       => $aiReply,
-                        'ip_address'   => $request->ip(),
-                        'user_agent'   => Str::limit($request->userAgent() ?? '', 500),
+                        'e_modul_id'    => $e_modul->id,
+                        'session_token' => $sessionToken,
+                        'student_name'  => $studentName,
+                        'page_number'   => $pageNumber,
+                        'question'      => $question,
+                        'answer'        => $aiReply,
+                        'ip_address'    => $request->ip(),
+                        'user_agent'    => Str::limit($request->userAgent() ?? '', 500),
                     ]);
                 } catch (\Throwable $logErr) {
                     Log::warning("Failed to save EModulChatLog: " . $logErr->getMessage());
@@ -974,6 +1069,13 @@ PROMPT;
         if (Storage::disk('public')->exists($dir)) {
             Storage::disk('public')->deleteDirectory($dir);
         }
+
+        UserLog::log(
+            action: 'delete',
+            module: 'EModul',
+            description: "Membersihkan cache halaman WebP untuk E-Modul \"{$e_modul->title}\"",
+            model: $e_modul
+        );
 
         return response()->json([
             'success' => true,

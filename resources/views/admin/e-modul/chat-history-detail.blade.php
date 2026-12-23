@@ -38,6 +38,9 @@
                         @csrf
                         @method('DELETE')
                         <input type="hidden" name="student" value="{{ $studentName }}">
+                        @if(!empty($sessionToken))
+                            <input type="hidden" name="session" value="{{ $sessionToken }}">
+                        @endif
                         <button type="submit" class="topbar-btn" style="padding:8px 14px; font-size:13px; color:var(--rose); border:1px solid var(--border); background:var(--bg-elevated); cursor:pointer; display:inline-flex; align-items:center; gap:6px; border-radius:8px;">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                             Hapus Obrolan
@@ -52,6 +55,9 @@
         <div class="card" style="padding:14px 18px; margin-bottom:20px; border:1px solid var(--border);">
             <form method="GET" action="{{ route('admin.e-modul.chat-history.student', $e_modul->id) }}" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                 <input type="hidden" name="student" value="{{ $studentName }}">
+                @if(!empty($sessionToken))
+                    <input type="hidden" name="session" value="{{ $sessionToken }}">
+                @endif
                 <div style="flex:1; min-width:200px;">
                     <input type="text" name="search" value="{{ $search }}" placeholder="Cari di dalam obrolan {{ $studentName }}..." style="width:100%; background:var(--bg-elevated); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:13px; color:var(--text-primary); outline:none;">
                 </div>
@@ -59,7 +65,7 @@
                     Cari
                 </button>
                 @if($search !== '')
-                    <a href="{{ route('admin.e-modul.chat-history.student', ['e_modul' => $e_modul->id, 'student' => $studentName]) }}" class="topbar-btn" style="padding:8px 14px; font-size:13px; text-decoration:none;">
+                    <a href="{{ route('admin.e-modul.chat-history.student', array_filter(['e_modul' => $e_modul->id, 'student' => $studentName, 'session' => $sessionToken ?? null])) }}" class="topbar-btn" style="padding:8px 14px; font-size:13px; text-decoration:none;">
                         Reset
                     </a>
                 @endif

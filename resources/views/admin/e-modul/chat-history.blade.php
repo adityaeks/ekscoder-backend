@@ -92,7 +92,7 @@
                         $lastLog = $card->last_log;
                         $lastChatTime = \Carbon\Carbon::parse($card->last_chat_at);
                     @endphp
-                    <a href="{{ route('admin.e-modul.chat-history.student', ['e_modul' => $e_modul->id, 'student' => $card->student_name]) }}"
+                    <a href="{{ route('admin.e-modul.chat-history.student', array_filter(['e_modul' => $e_modul->id, 'student' => $card->student_name, 'session' => $card->session_token])) }}"
                        class="card student-chat-card"
                        style="display:flex; flex-direction:column; justify-content:space-between; padding:18px 20px; border:1px solid var(--border); text-decoration:none; transition:transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; cursor:pointer;">
                         <div>
