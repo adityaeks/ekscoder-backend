@@ -1220,8 +1220,8 @@
             ? "{{ route('public.e-modul.ask-ai', $e_modul->slug) }}" 
             : "{{ route('admin.e-modul.ask-ai', $e_modul->id) }}";
         const SAVE_STUDENT_URL = IS_PUBLIC
-            ? "{{ route('public.e-modul.student-name', $e_modul->slug, false) }}"
-            : "{{ route('admin.e-modul.student-name', $e_modul->id, false) }}";
+            ? "{{ route('public.e-modul.student-name', $e_modul->slug) }}"
+            : "{{ route('admin.e-modul.student-name', $e_modul->id) }}";
         const SHARE_URL = @json($e_modul->public_share_url);
         const CACHE_STATUS_URL = IS_PUBLIC 
             ? "{{ route('public.e-modul.cache-status', $e_modul->slug) }}" 
