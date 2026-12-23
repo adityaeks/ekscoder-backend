@@ -170,11 +170,17 @@
             display: block;
         }
 
-        .embed-expand-btn {
+        .embed-overlay-actions {
             position: absolute;
             top: 6px;
             right: 6px;
             z-index: 40;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .embed-expand-btn {
             width: 26px;
             height: 26px;
             border-radius: 6px;
@@ -188,6 +194,7 @@
             backdrop-filter: blur(6px);
             transition: all 0.18s ease;
             opacity: 0.85;
+            text-decoration: none;
         }
 
         .embed-expand-btn:hover {
@@ -1003,8 +1010,11 @@
     <div id="embedFullscreenModal" class="embed-fullscreen-modal" onclick="if(event.target.id==='embedFullscreenModal') closeEmbedFullscreen()">
         <div class="embed-fullscreen-card">
             <div class="embed-fullscreen-header">
-                <span id="embedFullscreenTitle">Konten Interaktif</span>
-                <button type="button" onclick="closeEmbedFullscreen()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); color:#f8fafc; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;">✕ Tutup</button>
+                <span id="embedFullscreenTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Konten Interaktif</span>
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                    <a id="embedFullscreenExternalLink" href="#" target="_blank" rel="noopener noreferrer" style="background:rgba(37,99,235,0.2); border:1px solid rgba(96,165,250,0.35); color:#93c5fd; border-radius:6px; padding:4px 10px; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">Buka Tab Baru ↗</a>
+                    <button type="button" onclick="closeEmbedFullscreen()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); color:#f8fafc; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;">✕ Tutup</button>
+                </div>
             </div>
             <div class="embed-fullscreen-body">
                 <iframe id="embedFullscreenIframe" src="" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
@@ -1252,7 +1262,9 @@
             if (ytWatch && ytWatch[1]) {
                 url = `https://www.youtube.com/embed/${ytWatch[1]}`;
             }
-            if (/docs\.google\.com\/forms\/.*\/viewform/i.test(url) && !/[?&]embedded=true/i.test(url)) {
+            if (/docs\.google\.com\/forms\/.*\/edit(\?.*)?$/i.test(url)) {
+                url = url.replace(/\/edit(\?.*)?$/i, '/viewform?embedded=true');
+            } else if (/docs\.google\.com\/forms\/.*\/viewform/i.test(url) && !/[?&]embedded=true/i.test(url)) {
                 url += (url.includes('?') ? '&' : '?') + 'embedded=true';
             }
             return url;
@@ -1302,8 +1314,10 @@
             const modal = document.getElementById('embedFullscreenModal');
             const iframe = document.getElementById('embedFullscreenIframe');
             const titleEl = document.getElementById('embedFullscreenTitle');
+            const extLink = document.getElementById('embedFullscreenExternalLink');
             if (!modal || !iframe) return;
             if (titleEl) titleEl.textContent = title || 'Konten Interaktif';
+            if (extLink) extLink.href = src;
             iframe.src = src;
             modal.style.display = 'flex';
         }
@@ -1336,6 +1350,18 @@
                     wrapper.addEventListener(evtName, (ev) => ev.stopPropagation());
                 });
 
+                const actionsWrap = document.createElement('div');
+                actionsWrap.className = 'embed-overlay-actions';
+
+                const openTabLink = document.createElement('a');
+                openTabLink.href = src;
+                openTabLink.target = '_blank';
+                openTabLink.rel = 'noopener noreferrer';
+                openTabLink.className = 'embed-expand-btn';
+                openTabLink.title = 'Buka di Tab Baru';
+                openTabLink.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+                openTabLink.addEventListener('click', (ev) => ev.stopPropagation());
+
                 const expandBtn = document.createElement('button');
                 expandBtn.type = 'button';
                 expandBtn.className = 'embed-expand-btn';
@@ -1346,6 +1372,9 @@
                     openEmbedFullscreen(src, item.title);
                 });
 
+                actionsWrap.appendChild(openTabLink);
+                actionsWrap.appendChild(expandBtn);
+
                 const iframe = document.createElement('iframe');
                 iframe.src = src;
                 iframe.loading = 'lazy';
@@ -1353,7 +1382,7 @@
                 iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
 
                 wrapper.appendChild(iframe);
-                wrapper.appendChild(expandBtn);
+                wrapper.appendChild(actionsWrap);
                 contentDiv.appendChild(wrapper);
 
                 if (typeof ResizeObserver !== 'undefined') {
