@@ -331,11 +331,14 @@ class EModulController extends Controller
     {
         $validated = $request->validate([
             'student_name'  => 'required|string|max:150',
+            'previous_name' => 'nullable|string|max:150',
             'session_token' => 'required|string|max:100',
         ]);
 
         $studentName = preg_replace('/\s+/', ' ', trim($validated['student_name']));
+        $previousName = preg_replace('/\s+/', ' ', trim((string) ($validated['previous_name'] ?? '')));
         $sessionToken = trim($validated['session_token']);
+        $clientIp = $request->ip();
 
         if ($studentName === '') {
             return response()->json([
@@ -346,9 +349,19 @@ class EModulController extends Controller
 
         $duplicateExists = EModulChatLog::where('e_modul_id', $e_modul->id)
             ->whereRaw('LOWER(student_name) = ?', [mb_strtolower($studentName)])
-            ->where(function ($q) use ($sessionToken) {
-                $q->whereNull('session_token')
-                    ->orWhere('session_token', '!=', $sessionToken);
+            ->where(function ($q) use ($sessionToken, $previousName, $clientIp) {
+                $q->where(function ($sub) use ($sessionToken) {
+                    $sub->whereNotNull('session_token')
+                        ->where('session_token', '!=', $sessionToken);
+                })->orWhere(function ($sub) use ($previousName, $clientIp) {
+                    $sub->whereNull('session_token');
+                    if ($previousName !== '') {
+                        $sub->where(function ($legacy) use ($previousName, $clientIp) {
+                            $legacy->whereRaw('LOWER(student_name) != ?', [mb_strtolower($previousName)])
+                                ->orWhere('ip_address', '!=', $clientIp);
+                        });
+                    }
+                });
             })
             ->exists();
 
@@ -362,6 +375,17 @@ class EModulController extends Controller
         EModulChatLog::where('e_modul_id', $e_modul->id)
             ->where('session_token', $sessionToken)
             ->update(['student_name' => $studentName]);
+
+        if ($previousName !== '') {
+            EModulChatLog::where('e_modul_id', $e_modul->id)
+                ->whereNull('session_token')
+                ->whereRaw('LOWER(student_name) = ?', [mb_strtolower($previousName)])
+                ->where('ip_address', $clientIp)
+                ->update([
+                    'session_token' => $sessionToken,
+                    'student_name'  => $studentName,
+                ]);
+        }
 
         return response()->json([
             'success'      => true,

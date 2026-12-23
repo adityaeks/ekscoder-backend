@@ -2172,6 +2172,7 @@
                     },
                     body: JSON.stringify({
                         student_name: name,
+                        previous_name: getStudentName(),
                         session_token: getStudentSessionToken(),
                     })
                 });
