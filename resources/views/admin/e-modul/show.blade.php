@@ -23,13 +23,21 @@
             padding: 0;
         }
 
+        html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: #3b3c3d;
             background-image: radial-gradient(circle at center, #4b4c4e 0%, #292a2b 100%);
             color: #ffffff;
             height: 100vh;
-            width: 100vw;
+            height: 100dvh;
+            width: 100%;
+            max-width: 100vw;
             overflow: hidden;
             display: flex;
             flex-direction: column;
@@ -112,6 +120,8 @@
             transition: transform 0.2s ease;
             box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7);
             border-radius: 4px;
+            max-width: 100%;
+            max-height: 100%;
         }
 
         #flipbook {
@@ -140,6 +150,99 @@
         .page-content canvas {
             max-width: 100%;
             max-height: 100%;
+            display: block;
+        }
+
+        .page-embed-overlay {
+            position: absolute;
+            z-index: 30;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+            background: #ffffff;
+            border: 1px solid rgba(15, 23, 42, 0.12);
+        }
+
+        .page-embed-overlay iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+
+        .embed-expand-btn {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            z-index: 40;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(15, 23, 42, 0.78);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: all 0.18s ease;
+            opacity: 0.85;
+        }
+
+        .embed-expand-btn:hover {
+            opacity: 1;
+            background: #2563eb;
+            transform: scale(1.06);
+        }
+
+        .embed-fullscreen-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 99998;
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .embed-fullscreen-card {
+            width: min(920px, 96vw);
+            height: min(88vh, 88dvh);
+            background: #141519;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+        }
+
+        .embed-fullscreen-header {
+            height: 44px;
+            padding: 0 14px;
+            background: rgba(255, 255, 255, 0.04);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .embed-fullscreen-body {
+            flex: 1;
+            background: #ffffff;
+            position: relative;
+        }
+
+        .embed-fullscreen-body iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
             display: block;
         }
 
@@ -753,6 +856,126 @@
             background: #1d4ed8;
             box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45);
         }
+
+        /* Mobile Responsive Layout */
+        @media (max-width: 768px) {
+            .flip-header {
+                padding: 0 10px;
+                gap: 6px;
+            }
+
+            .flip-brand {
+                gap: 6px;
+                flex-shrink: 0;
+            }
+
+            .flip-brand-sep,
+            .flip-brand-subtitle,
+            .flip-title {
+                display: none !important;
+            }
+
+            .flip-header-actions {
+                gap: 5px;
+                margin-left: auto;
+                flex-shrink: 0;
+            }
+
+            #btnStudentBadge {
+                padding: 0 8px !important;
+                max-width: 115px;
+            }
+
+            #studentBadgeName {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                max-width: 76px;
+                display: inline-block;
+            }
+
+            #btnShareModul {
+                width: 32px !important;
+                padding: 0 !important;
+            }
+
+            #shareBtnText {
+                display: none;
+            }
+
+            .flip-stage {
+                padding: 6px 6px 64px 6px;
+            }
+
+            .nav-arrow {
+                width: 34px;
+                height: 34px;
+                background: rgba(20, 20, 24, 0.55);
+            }
+
+            .nav-arrow svg {
+                width: 18px;
+                height: 18px;
+            }
+
+            .nav-arrow.prev { left: 6px; }
+            .nav-arrow.next { right: 6px; }
+
+            .flip-controls-bar {
+                bottom: 10px;
+                height: 40px;
+                padding: 0 10px;
+                gap: 4px;
+                max-width: calc(100vw - 16px);
+                width: calc(100vw - 16px);
+                justify-content: space-between;
+            }
+
+            #btnFirstPage,
+            #btnLastPage,
+            #btnZoomOut,
+            #btnZoomIn,
+            .ctrl-separator {
+                display: none !important;
+            }
+
+            .ctrl-btn {
+                width: 30px;
+                height: 30px;
+                flex-shrink: 0;
+            }
+
+            .page-indicator-badge {
+                min-width: 48px;
+                font-size: 11px;
+                white-space: nowrap;
+            }
+
+            .page-slider {
+                flex: 1;
+                width: auto;
+                min-width: 60px;
+            }
+
+            .ai-floating-btn {
+                bottom: 58px;
+                right: 10px;
+                height: 38px;
+                padding: 0 12px;
+                font-size: 12px;
+                gap: 6px;
+            }
+
+            .ai-floating-btn svg {
+                width: 15px;
+                height: 15px;
+            }
+
+            .ai-drawer {
+                width: 100vw;
+                max-width: 100vw;
+            }
+        }
     </style>
 </head>
 <body>
@@ -776,6 +999,19 @@
         </div>
     </div>
 
+    <!-- Modal Embed Fullscreen -->
+    <div id="embedFullscreenModal" class="embed-fullscreen-modal" onclick="if(event.target.id==='embedFullscreenModal') closeEmbedFullscreen()">
+        <div class="embed-fullscreen-card">
+            <div class="embed-fullscreen-header">
+                <span id="embedFullscreenTitle">Konten Interaktif</span>
+                <button type="button" onclick="closeEmbedFullscreen()" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14); color:#f8fafc; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;">✕ Tutup</button>
+            </div>
+            <div class="embed-fullscreen-body">
+                <iframe id="embedFullscreenIframe" src="" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
+            </div>
+        </div>
+    </div>
+
     <!-- Header -->
     <header class="flip-header">
         <div class="flip-brand">
@@ -790,8 +1026,8 @@
                 Kembali
             </a>
             @endif
-            <span style="opacity:0.3; margin:0 4px;">|</span>
-            <span style="font-size:12px; color:#94a3b8;">📖 FLIPBOOK AI EKSCODER</span>
+            <span class="flip-brand-sep" style="opacity:0.3; margin:0 4px;">|</span>
+            <span class="flip-brand-subtitle" style="font-size:12px; color:#94a3b8;">📖 FLIPBOOK AI EKSCODER</span>
         </div>
 
         <div class="flip-title" title="{{ $e_modul->title }}" style="display:flex; align-items:center; justify-content:center; gap:8px;">
@@ -972,6 +1208,7 @@
             : @json($e_modul->pdf_url);
         const MODUL_ID = @json($e_modul->id);
         const MODUL_TITLE = @json($e_modul->title);
+        const MODUL_EMBEDS = @json($e_modul->embeds ?? []);
         const ASK_AI_URL = IS_PUBLIC 
             ? "{{ route('public.e-modul.ask-ai', $e_modul->slug) }}" 
             : "{{ route('admin.e-modul.ask-ai', $e_modul->id) }}";
@@ -1005,6 +1242,165 @@
         let pageTexts = {}; // Store extracted page text per page number
         let chatHistory = [];
         let currentScope = 'global'; // default to entire module
+
+        function normalizeEmbedSrc(rawInput) {
+            const val = (rawInput || '').trim();
+            if (!val) return '';
+            const srcMatch = val.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+            let url = srcMatch ? srcMatch[1] : val;
+            const ytWatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+            if (ytWatch && ytWatch[1]) {
+                url = `https://www.youtube.com/embed/${ytWatch[1]}`;
+            }
+            if (/docs\.google\.com\/forms\/.*\/viewform/i.test(url) && !/[?&]embedded=true/i.test(url)) {
+                url += (url.includes('?') ? '&' : '?') + 'embedded=true';
+            }
+            return url;
+        }
+
+        function applyEmbedIframeScale(wrapper, iframe, src) {
+            if (!wrapper || !iframe) return;
+            const isVideoEmbed = /youtube\.com\/embed|player\.vimeo\.com/i.test(src || '');
+            if (isVideoEmbed) {
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+                iframe.style.transform = 'none';
+                return;
+            }
+
+            const rect = wrapper.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            const virtualWidth = 420;
+            if (rect.width < virtualWidth) {
+                const scale = rect.width / virtualWidth;
+                iframe.style.position = 'absolute';
+                iframe.style.top = '0';
+                iframe.style.left = '0';
+                iframe.style.width = `${virtualWidth}px`;
+                iframe.style.height = `${rect.height / scale}px`;
+                iframe.style.transformOrigin = 'top left';
+                iframe.style.transform = `scale(${scale})`;
+            } else {
+                iframe.style.position = 'static';
+                iframe.style.width = '100%';
+                iframe.style.height = '100%';
+                iframe.style.transform = 'none';
+            }
+        }
+
+        function resyncAllEmbedScales() {
+            document.querySelectorAll('.page-embed-overlay').forEach(wrapper => {
+                const iframe = wrapper.querySelector('iframe');
+                if (iframe) {
+                    applyEmbedIframeScale(wrapper, iframe, iframe.src);
+                }
+            });
+        }
+
+        function openEmbedFullscreen(src, title) {
+            const modal = document.getElementById('embedFullscreenModal');
+            const iframe = document.getElementById('embedFullscreenIframe');
+            const titleEl = document.getElementById('embedFullscreenTitle');
+            if (!modal || !iframe) return;
+            if (titleEl) titleEl.textContent = title || 'Konten Interaktif';
+            iframe.src = src;
+            modal.style.display = 'flex';
+        }
+
+        function closeEmbedFullscreen() {
+            const modal = document.getElementById('embedFullscreenModal');
+            const iframe = document.getElementById('embedFullscreenIframe');
+            if (modal) modal.style.display = 'none';
+            if (iframe) iframe.src = '';
+        }
+
+        function appendEmbedOverlaysToPage(contentDiv, pageNum) {
+            if (!contentDiv || !Array.isArray(MODUL_EMBEDS) || !MODUL_EMBEDS.length) return;
+            const pageEmbeds = MODUL_EMBEDS.filter(item => Number(item.page_number) === Number(pageNum));
+            if (!pageEmbeds.length) return;
+
+            pageEmbeds.forEach(item => {
+                const src = normalizeEmbedSrc(item.embed_code);
+                if (!src) return;
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'page-embed-overlay';
+                wrapper.style.left = `${item.pos_x}%`;
+                wrapper.style.top = `${item.pos_y}%`;
+                wrapper.style.width = `${item.width}%`;
+                wrapper.style.height = `${item.height}%`;
+                if (item.title) wrapper.title = item.title;
+
+                ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(evtName => {
+                    wrapper.addEventListener(evtName, (ev) => ev.stopPropagation());
+                });
+
+                const expandBtn = document.createElement('button');
+                expandBtn.type = 'button';
+                expandBtn.className = 'embed-expand-btn';
+                expandBtn.title = 'Perbesar / Buka Penuh';
+                expandBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+                expandBtn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    openEmbedFullscreen(src, item.title);
+                });
+
+                const iframe = document.createElement('iframe');
+                iframe.src = src;
+                iframe.loading = 'lazy';
+                iframe.allowFullscreen = true;
+                iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+
+                wrapper.appendChild(iframe);
+                wrapper.appendChild(expandBtn);
+                contentDiv.appendChild(wrapper);
+
+                if (typeof ResizeObserver !== 'undefined') {
+                    const ro = new ResizeObserver(() => applyEmbedIframeScale(wrapper, iframe, src));
+                    ro.observe(wrapper);
+                }
+                requestAnimationFrame(() => applyEmbedIframeScale(wrapper, iframe, src));
+            });
+        }
+
+        function calculateFlipbookDimensions(aspect) {
+            const isMobile = window.innerWidth < 768;
+            const stageEl = document.querySelector('.flip-stage');
+            const stageRect = stageEl
+                ? stageEl.getBoundingClientRect()
+                : { width: window.innerWidth, height: window.innerHeight - 48 };
+
+            if (isMobile) {
+                const availW = Math.max(240, stageRect.width - 12);
+                const availH = Math.max(300, stageRect.height - 74);
+                let pageWidth = availW;
+                let pageHeight = pageWidth * aspect;
+                if (pageHeight > availH) {
+                    pageHeight = availH;
+                    pageWidth = pageHeight / aspect;
+                }
+                return {
+                    pageWidth: Math.floor(pageWidth),
+                    pageHeight: Math.floor(pageHeight),
+                    isMobile: true,
+                };
+            }
+
+            const availW = Math.max(320, (stageRect.width - 100) / 2);
+            const availH = Math.max(400, stageRect.height - 90);
+            let pageWidth = Math.min(550, availW);
+            let pageHeight = pageWidth * aspect;
+            if (pageHeight > availH) {
+                pageHeight = availH;
+                pageWidth = pageHeight / aspect;
+            }
+            return {
+                pageWidth: Math.floor(pageWidth),
+                pageHeight: Math.floor(pageHeight),
+                isMobile: false,
+            };
+        }
 
         function setAiScope(scope) {
             currentScope = scope;
@@ -1075,8 +1471,7 @@
                     const aspect = (cacheInfo.page_height && cacheInfo.page_width) 
                         ? (cacheInfo.page_height / cacheInfo.page_width) 
                         : (842 / 595); // Standard A4 ratio
-                    const pageWidth = Math.min(550, window.innerWidth * 0.45);
-                    const pageHeight = pageWidth * aspect;
+                    const { pageWidth, pageHeight } = calculateFlipbookDimensions(aspect);
 
                     flipbookEl.innerHTML = '';
                     thumbsDrawer.innerHTML = '';
@@ -1098,6 +1493,7 @@
                         img.loading = i <= 4 ? 'eager' : 'lazy';
 
                         contentDiv.appendChild(img);
+                        appendEmbedOverlaysToPage(contentDiv, i);
                         pageDiv.appendChild(contentDiv);
                         flipbookEl.appendChild(pageDiv);
 
@@ -1158,8 +1554,8 @@
 
                 const firstPage = await pdfDoc.getPage(1);
                 const viewport = firstPage.getViewport({ scale: 1.0 });
-                const pageWidth = Math.min(550, window.innerWidth * 0.45);
-                const pageHeight = pageWidth * (viewport.height / viewport.width);
+                const aspect = viewport.height / viewport.width;
+                const { pageWidth, pageHeight } = calculateFlipbookDimensions(aspect);
 
                 flipbookEl.innerHTML = '';
                 thumbsDrawer.innerHTML = '';
@@ -1240,7 +1636,22 @@
                 try { pageFlip.destroy(); } catch (e) {}
             }
 
-            pageFlip = new St.PageFlip(flipbookEl, {
+            const isMobile = window.innerWidth < 768;
+
+            pageFlip = new St.PageFlip(flipbookEl, isMobile ? {
+                width: pageWidth,
+                height: pageHeight,
+                size: 'fixed',
+                minWidth: pageWidth,
+                maxWidth: pageWidth,
+                minHeight: pageHeight,
+                maxHeight: pageHeight,
+                maxShadowOpacity: 0.35,
+                showCover: false,
+                mobileScrollSupport: false,
+                usePortrait: true,
+                autoSize: true
+            } : {
                 width: pageWidth,
                 height: pageHeight,
                 size: 'stretch',
@@ -1251,7 +1662,7 @@
                 maxShadowOpacity: 0.5,
                 showCover: true,
                 mobileScrollSupport: false,
-                usePortrait: window.innerWidth < 768
+                usePortrait: false
             });
 
             pageFlip.loadFromHTML(document.querySelectorAll('.page'));
@@ -1267,7 +1678,10 @@
             pageFlip.on('flip', (e) => {
                 playFlipSound();
                 updateIndicator(e.data);
+                setTimeout(resyncAllEmbedScales, 80);
             });
+
+            setTimeout(resyncAllEmbedScales, 150);
         }
 
         async function renderSinglePdfPage(pageNum, scale = 2.0) {
@@ -1296,6 +1710,7 @@
                 if (contentDiv) {
                     contentDiv.innerHTML = '';
                     contentDiv.appendChild(canvas);
+                    appendEmbedOverlaysToPage(contentDiv, pageNum);
                 }
 
                 // Render thumbnail

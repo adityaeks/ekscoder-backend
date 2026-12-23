@@ -400,6 +400,17 @@ Route::middleware('auth')->group(function () {
             ->middleware('can:emodul.delete')
             ->name('e-modul.chat-history.clear');
 
+        // E-Modul Web / Embed Area Routes
+        Route::post('e-modul/{e_modul}/embeds', [EModulController::class, 'storeEmbed'])
+            ->middleware('can:emodul.edit')
+            ->name('e-modul.embeds.store');
+        Route::put('e-modul/{e_modul}/embeds/{embed}', [EModulController::class, 'updateEmbed'])
+            ->middleware('can:emodul.edit')
+            ->name('e-modul.embeds.update');
+        Route::delete('e-modul/{e_modul}/embeds/{embed}', [EModulController::class, 'destroyEmbed'])
+            ->middleware('can:emodul.edit')
+            ->name('e-modul.embeds.destroy');
+
         Route::resource('e-modul', EModulController::class);
 
     });

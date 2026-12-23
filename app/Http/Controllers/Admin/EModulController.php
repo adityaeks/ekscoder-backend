@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AiSetting;
 use App\Models\EModul;
 use App\Models\EModulChatLog;
+use App\Models\EModulEmbed;
 use App\Models\UserLog;
 use App\Services\NineRouterService;
 use Illuminate\Http\JsonResponse;
@@ -113,6 +114,7 @@ class EModulController extends Controller
      */
     public function show(EModul $e_modul)
     {
+        $e_modul->load('embeds');
         $isPublic = false;
         return view('admin.e-modul.show', compact('e_modul', 'isPublic'));
     }
@@ -234,7 +236,7 @@ class EModulController extends Controller
      */
     public function publicShow(string $slug)
     {
-        $e_modul = EModul::where('slug', $slug)->where('is_active', true)->firstOrFail();
+        $e_modul = EModul::with('embeds')->where('slug', $slug)->where('is_active', true)->firstOrFail();
         $isPublic = true;
         return view('admin.e-modul.show', compact('e_modul', 'isPublic'));
     }
@@ -277,7 +279,85 @@ class EModulController extends Controller
     {
         Gate::authorize('emodul.edit');
 
-        return view('admin.e-modul.edit', compact('e_modul'));
+        $e_modul->load('embeds');
+        $cacheManifest = $e_modul->getCacheManifest();
+
+        return view('admin.e-modul.edit', compact('e_modul', 'cacheManifest'));
+    }
+
+    /**
+     * Store a new web/iframe embed overlay for a specific page of the e-modul.
+     */
+    public function storeEmbed(Request $request, EModul $e_modul): JsonResponse
+    {
+        Gate::authorize('emodul.edit');
+
+        $validated = $request->validate([
+            'page_number' => 'required|integer|min:1',
+            'title'       => 'nullable|string|max:150',
+            'embed_code'  => 'required|string|max:5000',
+            'pos_x'       => 'required|numeric|min:0|max:100',
+            'pos_y'       => 'required|numeric|min:0|max:100',
+            'width'       => 'required|numeric|min:5|max:100',
+            'height'      => 'required|numeric|min:5|max:100',
+        ]);
+
+        $embed = $e_modul->embeds()->create($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Web / Embed area berhasil ditambahkan!',
+            'embed'   => $embed,
+        ]);
+    }
+
+    /**
+     * Update an existing web/iframe embed overlay.
+     */
+    public function updateEmbed(Request $request, EModul $e_modul, EModulEmbed $embed): JsonResponse
+    {
+        Gate::authorize('emodul.edit');
+
+        if ($embed->e_modul_id !== $e_modul->id) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'page_number' => 'sometimes|required|integer|min:1',
+            'title'       => 'nullable|string|max:150',
+            'embed_code'  => 'sometimes|required|string|max:5000',
+            'pos_x'       => 'sometimes|required|numeric|min:0|max:100',
+            'pos_y'       => 'sometimes|required|numeric|min:0|max:100',
+            'width'       => 'sometimes|required|numeric|min:5|max:100',
+            'height'      => 'sometimes|required|numeric|min:5|max:100',
+        ]);
+
+        $embed->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Web / Embed area berhasil diperbarui!',
+            'embed'   => $embed->fresh(),
+        ]);
+    }
+
+    /**
+     * Delete a web/iframe embed overlay.
+     */
+    public function destroyEmbed(EModul $e_modul, EModulEmbed $embed): JsonResponse
+    {
+        Gate::authorize('emodul.edit');
+
+        if ($embed->e_modul_id !== $e_modul->id) {
+            abort(404);
+        }
+
+        $embed->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Web / Embed area berhasil dihapus!',
+        ]);
     }
 
     /**

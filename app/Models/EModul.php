@@ -101,6 +101,14 @@ class EModul extends Model
     }
 
     /**
+     * Get the web/iframe embeds for the e-modul.
+     */
+    public function embeds(): HasMany
+    {
+        return $this->hasMany(EModulEmbed::class, 'e_modul_id')->orderBy('page_number')->orderBy('id');
+    }
+
+    /**
      * Get the cache manifest array if exists.
      */
     public function getCacheManifest(): ?array
