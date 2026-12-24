@@ -125,7 +125,16 @@
                     @if($modul->hasCache())
                         <span style="font-size:10px; font-weight:700; color:var(--text-primary); background:var(--bg-elevated); border:1px solid var(--border-light); border-radius:4px; padding:1px 6px;" title="Cache WebP siap: buka modul instan tanpa download ulang PDF">Cached</span>
                     @else
-                        <span style="font-size:10px; color:var(--text-muted); background:var(--bg-surface); border:1px solid var(--border-light); border-radius:4px; padding:1px 6px;" title="Belum di-cache: akan otomatis di-cache saat dibuka pertama kali">PDF Asli</span>
+                        @can('emodul.edit')
+                            <button type="button"
+                                onclick="startAdminCacheBuilder({{ $modul->id }}, @js($modul->title), @js($modul->pdf_url), @js(route('admin.e-modul.cache-status', $modul->id)), @js(route('admin.e-modul.save-cache-batch', $modul->id)))"
+                                style="font-size:10px; font-weight:700; color:#f59e0b; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); border-radius:4px; padding:2px 7px; cursor:pointer;"
+                                title="Klik untuk memproses cache WebP agar modul terbuka instan di HP & laptop">
+                                ⚡ Proses Cache
+                            </button>
+                        @else
+                            <span style="font-size:10px; color:var(--text-muted); background:var(--bg-surface); border:1px solid var(--border-light); border-radius:4px; padding:1px 6px;" title="Belum di-cache: akan otomatis di-cache saat dibuka pertama kali">PDF Asli</span>
+                        @endcan
                     @endif
                 </div>
 
@@ -1171,6 +1180,199 @@
             });
         }
 
+        // Dedicated Admin WebP Cache Builder
+        let cacheBuilderAborted = false;
 
+        function closeAdminCacheModal() {
+            cacheBuilderAborted = true;
+            const modal = document.getElementById('adminCacheBuilderModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function startAdminCacheBuilder(modulId, title, pdfUrl, statusUrl, saveUrl) {
+            const modal = document.getElementById('adminCacheBuilderModal');
+            const titleEl = document.getElementById('cacheBuilderTitle');
+            const statusEl = document.getElementById('cacheBuilderStatus');
+            const barEl = document.getElementById('cacheBuilderBar');
+            const pctEl = document.getElementById('cacheBuilderPercent');
+            const closeBtn = document.getElementById('cacheBuilderCloseBtn');
+
+            if (!modal || !pdfUrl) return;
+
+            cacheBuilderAborted = false;
+            titleEl.textContent = title;
+            statusEl.textContent = 'Memeriksa status cache yang sudah tersimpan...';
+            statusEl.style.color = 'var(--text-secondary)';
+            barEl.style.width = '0%';
+            pctEl.textContent = '0%';
+            closeBtn.textContent = 'Batalkan';
+            modal.style.display = 'flex';
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+
+            try {
+                // 1. Cek halaman yang sudah ter-cache (resume)
+                let cachedSet = new Set();
+                try {
+                    const statusRes = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+                    if (statusRes.ok) {
+                        const statusData = await statusRes.json();
+                        if (statusData.is_complete) {
+                            barEl.style.width = '100%';
+                            pctEl.textContent = '100%';
+                            statusEl.textContent = 'Cache sudah lengkap! Memuat ulang halaman...';
+                            statusEl.style.color = '#22c55e';
+                            setTimeout(() => window.location.reload(), 800);
+                            return;
+                        }
+                        (statusData.cached_pages || []).forEach(p => cachedSet.add(Number(p)));
+                    }
+                } catch (e) {}
+
+                if (cacheBuilderAborted) return;
+
+                // 2. Unduh PDF
+                statusEl.textContent = 'Mengunduh file PDF (mohon tunggu untuk file besar)...';
+                const pdfRes = await fetch(pdfUrl);
+                if (!pdfRes.ok) throw new Error('Gagal mengunduh PDF (HTTP ' + pdfRes.status + ')');
+                const pdfBuffer = await pdfRes.arrayBuffer();
+                if (cacheBuilderAborted) return;
+
+                // 3. Parse PDF
+                statusEl.textContent = 'Membaca struktur halaman PDF...';
+                const pdfDoc = await pdfjsLib.getDocument({ data: pdfBuffer }).promise;
+                const totalPages = pdfDoc.numPages;
+
+                const firstPage = await pdfDoc.getPage(1);
+                const firstViewport = firstPage.getViewport({ scale: 1.0 });
+                const origWidth = firstViewport.width;
+                const origHeight = firstViewport.height;
+
+                const BATCH_SIZE = 2;
+                let batch = [];
+                let doneCount = cachedSet.size;
+
+                const updateProgress = (msg) => {
+                    const pct = Math.min(100, Math.round((doneCount / totalPages) * 100));
+                    barEl.style.width = pct + '%';
+                    pctEl.textContent = pct + '%';
+                    if (msg) statusEl.textContent = msg;
+                };
+
+                updateProgress(cachedSet.size > 0
+                    ? `Melanjutkan cache (${doneCount}/${totalPages} halaman sudah tersimpan)...`
+                    : `Memulai render 0/${totalPages} halaman...`);
+
+                const flushBatch = async () => {
+                    if (!batch.length) return;
+                    const res = await fetch(saveUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({
+                            total_pages: totalPages,
+                            page_width: origWidth,
+                            page_height: origHeight,
+                            pages: batch,
+                        }),
+                    });
+                    if (!res.ok) throw new Error('Server menolak batch cache (HTTP ' + res.status + ')');
+                    batch = [];
+                };
+
+                for (let p = 1; p <= totalPages; p++) {
+                    if (cacheBuilderAborted) return;
+                    if (cachedSet.has(p)) continue;
+
+                    updateProgress(`Merender & menyimpan halaman ${p} dari ${totalPages}...`);
+
+                    const page = await pdfDoc.getPage(p);
+                    const viewport = page.getViewport({ scale: 1.8 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+                    // Thumbnail
+                    const thumbScale = 150 / canvas.width;
+                    const thumbCanvas = document.createElement('canvas');
+                    thumbCanvas.width = 150;
+                    thumbCanvas.height = Math.round(canvas.height * thumbScale);
+                    thumbCanvas.getContext('2d').drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+
+                    // Extract text for AI
+                    let textStr = '';
+                    try {
+                        const textContent = await page.getTextContent();
+                        textStr = textContent.items.map(item => item.str).join(' ');
+                    } catch (e) {}
+
+                    batch.push({
+                        page_number: p,
+                        image: canvas.toDataURL('image/webp', 0.8),
+                        thumb: thumbCanvas.toDataURL('image/webp', 0.7),
+                        text: textStr,
+                    });
+
+                    // Free canvas memory immediately
+                    canvas.width = 0;
+                    canvas.height = 0;
+                    thumbCanvas.width = 0;
+                    thumbCanvas.height = 0;
+
+                    if (batch.length >= BATCH_SIZE || p === totalPages) {
+                        await flushBatch();
+                    }
+
+                    doneCount++;
+                    updateProgress(`Tersimpan ${doneCount} / ${totalPages} halaman...`);
+                    await new Promise(r => setTimeout(r, 40));
+                }
+
+                await flushBatch();
+
+                barEl.style.width = '100%';
+                pctEl.textContent = '100%';
+                statusEl.textContent = `Selesai! Seluruh ${totalPages} halaman berhasil di-cache ke WebP. Memuat ulang...`;
+                statusEl.style.color = '#22c55e';
+                closeBtn.textContent = 'Tutup';
+
+                setTimeout(() => window.location.reload(), 1000);
+            } catch (err) {
+                if (cacheBuilderAborted) return;
+                statusEl.textContent = 'Gagal memproses cache: ' + err.message + '. Anda dapat klik Proses Cache lagi untuk melanjutkan dari halaman terakhir.';
+                statusEl.style.color = 'var(--rose)';
+                closeBtn.textContent = 'Tutup';
+            }
+        }
     </script>
+
+    <!-- Admin Cache Builder Progress Modal -->
+    <div id="adminCacheBuilderModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); backdrop-filter:blur(6px); z-index:10000; align-items:center; justify-content:center; padding:20px;">
+        <div class="card" style="width:100%; max-width:480px; padding:24px; border:1px solid var(--border); box-shadow:0 25px 50px -12px rgba(0,0,0,0.7);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
+                <div style="min-width:0;">
+                    <h3 style="font-size:16px; font-weight:700; color:var(--text-primary); margin:0 0 4px 0;">⚡ Memproses Cache WebP E-Modul</h3>
+                    <p id="cacheBuilderTitle" style="font-size:12.5px; color:var(--text-secondary); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></p>
+                </div>
+                <span id="cacheBuilderPercent" style="font-size:14px; font-weight:700; color:var(--accent); flex-shrink:0;">0%</span>
+            </div>
+
+            <div style="width:100%; height:10px; background:var(--bg-elevated); border:1px solid var(--border); border-radius:999px; overflow:hidden; margin-bottom:12px;">
+                <div id="cacheBuilderBar" style="width:0%; height:100%; background:linear-gradient(90deg, #6366f1, #22c55e); transition:width 0.25s ease;"></div>
+            </div>
+
+            <p id="cacheBuilderStatus" style="font-size:12.5px; color:var(--text-secondary); margin:0 0 18px 0; line-height:1.45;">
+                Menyiapkan proses caching...
+            </p>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <span style="font-size:11px; color:var(--text-muted);">Jangan tutup tab sampai selesai.</span>
+                <button type="button" id="cacheBuilderCloseBtn" onclick="closeAdminCacheModal()" class="topbar-btn" style="padding:7px 14px; font-size:12.5px; cursor:pointer;">Batalkan</button>
+            </div>
+        </div>
+    </div>
 </x-admin-layout>

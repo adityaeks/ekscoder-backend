@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'modul/*/ask-ai',
             'modul/*/student-name',
+            'modul/*/save-cache-batch',
         ]);
 
     })

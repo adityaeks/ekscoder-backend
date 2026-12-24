@@ -1624,7 +1624,7 @@
                 }
 
                 // Jalankan worker latar belakang untuk render halaman sisa & simpan ke server
-                startBackgroundCachingWorker(viewport.width, viewport.height);
+                startBackgroundCachingWorker(viewport.width, viewport.height, cacheInfo?.cached_pages || []);
 
             } catch (err) {
                 console.error("PDF Load Error:", err);
@@ -1737,13 +1737,15 @@
             }
         }
 
-        async function startBackgroundCachingWorker(origWidth, origHeight) {
+        async function startBackgroundCachingWorker(origWidth, origHeight, existingCachedPages = []) {
             const cacheBadge = document.getElementById('cacheBadge');
-            const BATCH_SIZE = 4;
+            const BATCH_SIZE = 2;
+            const cachedSet = new Set((existingCachedPages || []).map(Number));
             let currentBatch = [];
 
-            // Masukkan halaman 1 & 2 yang sudah selesai dirender
+            // Masukkan halaman 1 & 2 yang sudah selesai dirender jika belum ada di cache server
             for (let i = 1; i <= Math.min(2, totalPages); i++) {
+                if (cachedSet.has(i)) continue;
                 const contentDiv = document.getElementById(`pageContent_${i}`);
                 const canvas = contentDiv ? contentDiv.querySelector('canvas') : null;
                 const thumbItem = document.getElementById(`thumbItem_${i}`);
@@ -1752,22 +1754,27 @@
                 if (canvas) {
                     currentBatch.push({
                         page_number: i,
-                        image: canvas.toDataURL('image/webp', 0.85),
+                        image: canvas.toDataURL('image/webp', 0.8),
                         thumb: thumbCanvas ? thumbCanvas.toDataURL('image/webp', 0.7) : '',
                         text: pageTexts[i] || ''
                     });
                 }
             }
 
+            if (currentBatch.length >= BATCH_SIZE) {
+                await sendCacheBatchToServer(currentBatch, origWidth, origHeight);
+                currentBatch = [];
+            }
+
             for (let i = 3; i <= totalPages; i++) {
-                const rendered = await renderSinglePdfPage(i, 2.0);
-                if (rendered && rendered.canvas) {
+                const rendered = await renderSinglePdfPage(i, 1.8);
+                if (!cachedSet.has(i) && rendered && rendered.canvas) {
                     const thumbItem = document.getElementById(`thumbItem_${i}`);
                     const thumbCanvas = thumbItem ? thumbItem.querySelector('canvas') : null;
 
                     currentBatch.push({
                         page_number: i,
-                        image: rendered.canvas.toDataURL('image/webp', 0.85),
+                        image: rendered.canvas.toDataURL('image/webp', 0.8),
                         thumb: thumbCanvas ? thumbCanvas.toDataURL('image/webp', 0.7) : '',
                         text: rendered.text || ''
                     });
@@ -1779,12 +1786,14 @@
 
                 // Kirim batch jika sudah mencapai batas atau di akhir halaman
                 if (currentBatch.length >= BATCH_SIZE || i === totalPages) {
-                    await sendCacheBatchToServer(currentBatch, origWidth, origHeight);
-                    currentBatch = [];
+                    if (currentBatch.length > 0) {
+                        await sendCacheBatchToServer(currentBatch, origWidth, origHeight);
+                        currentBatch = [];
+                    }
                 }
 
                 // Beri jeda kecil agar browser tetap responsif & lancar
-                await new Promise(r => setTimeout(r, 80));
+                await new Promise(r => setTimeout(r, 60));
             }
 
             if (currentBatch.length > 0) {
@@ -1792,17 +1801,17 @@
             }
 
             if (cacheBadge) {
-                // cacheBadge.textContent = '⚡ Cache Aktif';
-                cacheBadge.style.background = 'rgba(255, 255, 255, 0.12)';
-                cacheBadge.style.color = '#FFFFFF';
-                cacheBadge.style.border = '1px solid rgba(255, 255, 255, 0.25)';
+                cacheBadge.textContent = '⚡ Cache Siap';
+                cacheBadge.style.background = 'rgba(34, 197, 94, 0.16)';
+                cacheBadge.style.color = '#86efac';
+                cacheBadge.style.border = '1px solid rgba(34, 197, 94, 0.35)';
             }
         }
 
-        async function sendCacheBatchToServer(pagesBatch, width, height) {
-            if (!pagesBatch.length) return;
+        async function sendCacheBatchToServer(pagesBatch, width, height, retries = 1) {
+            if (!pagesBatch.length) return false;
             try {
-                await fetch(SAVE_CACHE_URL, {
+                const res = await fetch(SAVE_CACHE_URL, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1816,8 +1825,17 @@
                         pages: pagesBatch
                     })
                 });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                return true;
             } catch (err) {
+                if (retries > 0) {
+                    await new Promise(r => setTimeout(r, 800));
+                    return sendCacheBatchToServer(pagesBatch, width, height, retries - 1);
+                }
                 console.warn("Gagal mengirim batch cache ke server:", err);
+                return false;
             }
         }
 
